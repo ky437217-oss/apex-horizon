@@ -1,0 +1,6 @@
+{
+  "name": "Apex Horizon",
+  "description": "An ultra-realistic 3D car racing game with multiple vehicle classes, advanced driving physics, dynamic weather, intelligent AI opponents, and six detailed environments.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
