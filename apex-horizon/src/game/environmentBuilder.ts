@@ -834,7 +834,7 @@ export function buildEnvironment(
       pitGroup.add(vipGlass, vipRoof);
 
       group.add(pitGroup);
-      disposables.push(baseMat, seatMat, roofMat, accentMat, steelMat, postGeo, specGeo, specMat, bayMat, bayLightMat);
+      disposables.push(baseMat, seatMat, roofMat, accentMat, steelMat, postGeo, specGeo, specMat, headGeo, headMat, bayMat, bayLightMat);
     }
   }
 
