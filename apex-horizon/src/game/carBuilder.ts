@@ -196,6 +196,9 @@ export function buildCarModel(
   carbonTex: THREE.Texture | null,
   shadowDiscMap: THREE.Texture | null,
   isSoftwareGl = false,
+  carbonNormalTex: THREE.Texture | null = null,
+  tireNormalTex: THREE.Texture | null = null,
+  tireRoughnessTex: THREE.Texture | null = null,
 ): CarRig {
   const root = new THREE.Group();
   const bodyGroup = new THREE.Group();
@@ -211,11 +214,16 @@ export function buildCarModel(
   });
   applyFinishToMaterial(paintMat, paintHex, finish);
 
-  const carbonMat = new THREE.MeshStandardMaterial({
+  const carbonMat = new THREE.MeshPhysicalMaterial({
     color: carbonTex ? 0xffffff : 0x161920,
     map: carbonTex ?? undefined,
-    roughness: 0.36,
-    metalness: 0.45,
+    normalMap: carbonNormalTex ?? undefined,
+    normalScale: new THREE.Vector2(0.5, 0.5),
+    roughness: 0.38,
+    metalness: 0.42,
+    clearcoat: 0.28,
+    clearcoatRoughness: 0.32,
+    envMapIntensity: 0.8,
   });
 
   const trimMat = new THREE.MeshStandardMaterial({
@@ -235,16 +243,22 @@ export function buildCarModel(
     opacity: isSoftwareGl ? 0.82 : 0.88,
   });
 
-  const wheelMat = new THREE.MeshStandardMaterial({
+  const wheelMat = new THREE.MeshPhysicalMaterial({
     color: wheelHex,
-    roughness: 0.16,
-    metalness: 0.92,
+    roughness: 0.2,
+    metalness: 0.94,
+    clearcoat: 0.24,
+    clearcoatRoughness: 0.18,
+    envMapIntensity: 1.0,
   });
 
   const tireMat = new THREE.MeshStandardMaterial({
     color: 0x111316,
-    roughness: 0.92,
-    metalness: 0.04,
+    normalMap: tireNormalTex ?? undefined,
+    normalScale: new THREE.Vector2(0.38, 0.38),
+    roughnessMap: tireRoughnessTex ?? undefined,
+    roughness: 0.88,
+    metalness: 0.015,
   });
 
   // Dynamic glowing carbon-ceramic rotor material!

@@ -440,6 +440,9 @@ export class RacingGameEngine {
       this.textures.carbonMap,
       this.textures.shadowDiscMap,
       this.isSoftwareGl,
+      this.textures.carbonNormal,
+      this.textures.tireNormal,
+      this.textures.tireRoughness,
     );
     const lightsOn = this.isLightsOnWeather(this.activeWeather, trackSpec.id);
     playerRig.setHeadlights(lightsOn);
@@ -480,6 +483,9 @@ export class RacingGameEngine {
         this.textures.carbonMap,
         this.textures.shadowDiscMap,
         this.isSoftwareGl,
+        this.textures.carbonNormal,
+        this.textures.tireNormal,
+        this.textures.tireRoughness,
       );
       aiRig.setHeadlights(lightsOn);
       aiRig.setLivery(i % 2 === 0 ? 'racing_stripes' : 'side_number');
@@ -515,6 +521,9 @@ export class RacingGameEngine {
           this.textures.carbonMap,
           this.textures.shadowDiscMap,
           this.isSoftwareGl,
+          this.textures.carbonNormal,
+          this.textures.tireNormal,
+          this.textures.tireRoughness,
         );
         tRig.setHeadlights(lightsOn);
         this.scene.add(tRig.root);
@@ -613,6 +622,9 @@ export class RacingGameEngine {
         this.textures?.carbonMap ?? null,
         this.textures?.shadowDiscMap ?? null,
         this.isSoftwareGl,
+        this.textures?.carbonNormal ?? null,
+        this.textures?.tireNormal ?? null,
+        this.textures?.tireRoughness ?? null,
       );
       newRig.setLivery(livery);
       newRig.root.position.set(pos.x, pos.y, pos.z);
