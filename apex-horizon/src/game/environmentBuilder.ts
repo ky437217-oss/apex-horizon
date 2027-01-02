@@ -262,10 +262,37 @@ export function buildEnvironment(
   }
   group.add(sunLight);
 
-  // Broad continuous terrain extending beyond fog horizon
+  // Subdivided terrain with gentle rolling relief, flattened around the racing corridor.
   const terrainSize = 1900;
-  const terrainGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, 1, 1);
+  const cx = (track.bounds.minX + track.bounds.maxX) * 0.5;
+  const cz = (track.bounds.minZ + track.bounds.maxZ) * 0.5;
+  const reliefSamples = track.samples.filter((_, index) => index % 4 === 0);
+  const terrainReliefAt = (worldX: number, worldZ: number): number => {
+    let nearestSq = Number.POSITIVE_INFINITY;
+    for (const sample of reliefSamples) {
+      const dx = worldX - sample.x;
+      const dz = worldZ - sample.z;
+      nearestSq = Math.min(nearestSq, dx * dx + dz * dz);
+    }
+    const distance = Math.sqrt(nearestSq);
+    const blend = THREE.MathUtils.smoothstep(distance, 52, 250);
+    const broad =
+      Math.sin(worldX * 0.007 + worldZ * 0.004) * 2.8 +
+      Math.cos(worldZ * 0.006 - worldX * 0.003) * 2.2;
+    const detail = Math.sin((worldX - worldZ) * 0.018) * 0.65;
+    return (broad + detail) * blend;
+  };
+
+  const terrainGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, 96, 96);
   terrainGeo.rotateX(-Math.PI / 2);
+  const terrainPositions = terrainGeo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < terrainPositions.count; i++) {
+    const worldX = cx + terrainPositions.getX(i);
+    const worldZ = cz + terrainPositions.getZ(i);
+    terrainPositions.setY(i, terrainReliefAt(worldX, worldZ));
+  }
+  terrainGeo.computeVertexNormals();
+
   const terrainMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: textures.groundMap,
@@ -274,8 +301,6 @@ export function buildEnvironment(
     envMapIntensity: 0.16,
   });
   const terrain = new THREE.Mesh(terrainGeo, terrainMat);
-  const cx = (track.bounds.minX + track.bounds.maxX) * 0.5;
-  const cz = (track.bounds.minZ + track.bounds.maxZ) * 0.5;
   terrain.position.set(cx, -0.35, cz);
   terrain.receiveShadow = true;
   group.add(terrain);
@@ -499,7 +524,7 @@ export function buildEnvironment(
       roughness: 0.36,
       metalness: 0.62,
     });
-    const bCount = 96;
+    const bCount = 132;
     const buildings = new THREE.InstancedMesh(bGeo, bMat, bCount);
     const col = new THREE.Color();
 
@@ -510,7 +535,9 @@ export function buildEnvironment(
       const w = 12 + rng(i * 2.3) * 14;
       const h = 22 + rng(i * 3.1) * 78;
       const d = 12 + rng(i * 4.7) * 16;
-      dummy.position.set(s.x + s.rx * side * dist, h * 0.5 - 0.3, s.z + s.rz * side * dist);
+      const bx = s.x + s.rx * side * dist;
+      const bz = s.z + s.rz * side * dist;
+      dummy.position.set(bx, h * 0.5 - 0.3 + terrainReliefAt(bx, bz), bz);
       dummy.rotation.set(0, Math.atan2(s.tx, s.tz) + (rng(i) - 0.5) * 0.2, 0);
       dummy.scale.set(w, h, d);
       dummy.updateMatrix();
@@ -531,7 +558,7 @@ export function buildEnvironment(
       envMapIntensity: 0.18,
       flatShading: true,
     });
-    const rCount = 92;
+    const rCount = 136;
     const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rCount);
     const col = new THREE.Color();
     for (let i = 0; i < rCount; i++) {
@@ -540,7 +567,9 @@ export function buildEnvironment(
       const dist = track.barrierHalfWidth + 14 + rng(i * 2.9) * 85;
       const sc = 4 + rng(i * 4.1) * 20;
       const h = sc * (0.8 + rng(i * 5.2) * 1.4);
-      dummy.position.set(s.x + s.rx * side * dist, h * 0.35 - 0.3, s.z + s.rz * side * dist);
+      const rx = s.x + s.rx * side * dist;
+      const rz = s.z + s.rz * side * dist;
+      dummy.position.set(rx, h * 0.35 - 0.3 + terrainReliefAt(rx, rz), rz);
       dummy.rotation.set(0, rng(i) * Math.PI * 2, 0);
       dummy.scale.set(sc * 1.25, h, sc * 0.9);
       dummy.updateMatrix();
@@ -569,7 +598,7 @@ export function buildEnvironment(
       envMapIntensity: 0.15,
       flatShading: true,
     });
-    const tCount = 165;
+    const tCount = 225;
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, tCount);
     const crownsLow = new THREE.InstancedMesh(crownLowGeo, crownMat, tCount);
     const crownsMid = new THREE.InstancedMesh(crownMidGeo, crownMat, tCount);
@@ -591,24 +620,25 @@ export function buildEnvironment(
       const leanX = (rng(i * 9.1) - 0.5) * 0.06;
       const leanZ = (rng(i * 8.3) - 0.5) * 0.06;
 
-      dummy.position.set(tx, s.y + 2.45 * sc - 0.3, tz);
+      const groundRelief = terrainReliefAt(tx, tz);
+      dummy.position.set(tx, s.y + groundRelief + 2.45 * sc - 0.3, tz);
       dummy.rotation.set(leanX, rng(i) * Math.PI, leanZ);
       dummy.scale.set(sc, sc, sc);
       dummy.updateMatrix();
       trunks.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(tx, s.y + 4.8 * sc - 0.3, tz);
+      dummy.position.set(tx, s.y + groundRelief + 4.8 * sc - 0.3, tz);
       dummy.scale.set(sc * (spec.id === 'coastal' ? 1.25 : 1), sc, sc);
       dummy.updateMatrix();
       crownsLow.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(tx, s.y + 7.2 * sc - 0.3, tz);
+      dummy.position.set(tx, s.y + groundRelief + 7.2 * sc - 0.3, tz);
       dummy.rotation.set(leanX, rng(i) * Math.PI + 0.55, leanZ);
       dummy.scale.set(sc * (spec.id === 'coastal' ? 1.05 : 1), sc, sc);
       dummy.updateMatrix();
       crownsMid.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(tx, s.y + 9.4 * sc - 0.3, tz);
+      dummy.position.set(tx, s.y + groundRelief + 9.4 * sc - 0.3, tz);
       dummy.rotation.set(leanX, rng(i) * Math.PI + 1.1, leanZ);
       dummy.scale.set(sc * (spec.id === 'coastal' ? 0.85 : 1), sc, sc);
       dummy.updateMatrix();
@@ -638,7 +668,7 @@ export function buildEnvironment(
       envMapIntensity: 0.14,
       flatShading: true,
     });
-    const bushCount = 140;
+    const bushCount = 220;
     const bushes = new THREE.InstancedMesh(bushGeo, bushMat, bushCount);
     for (let i = 0; i < bushCount; i++) {
       const distAlong = (i / bushCount) * track.totalLength;
@@ -647,7 +677,9 @@ export function buildEnvironment(
       const dist = track.barrierHalfWidth + 3.2 + rng(i * 6.1) * 14;
       const sx = 0.9 + rng(i * 4.3) * 1.4;
       const sy = 0.55 + rng(i * 2.7) * 0.65;
-      dummy.position.set(s.x + s.rx * side * dist, s.y + sy * 0.38 - 0.28, s.z + s.rz * side * dist);
+      const bx = s.x + s.rx * side * dist;
+      const bz = s.z + s.rz * side * dist;
+      dummy.position.set(bx, s.y + terrainReliefAt(bx, bz) + sy * 0.38 - 0.28, bz);
       dummy.rotation.set(0, rng(i) * Math.PI * 2, 0);
       dummy.scale.set(sx, sy, sx * (0.8 + rng(i * 5.9) * 0.5));
       dummy.updateMatrix();
@@ -668,7 +700,9 @@ export function buildEnvironment(
       const accentMat = new THREE.MeshStandardMaterial({ color: 0xd92626, roughness: 0.42 });
       const steelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.35, metalness: 0.85 });
 
-      gsGroup.position.set(startSample.x + startSample.rx * (hw + 19), startSample.y, startSample.z + 24);
+      const grandstandX = startSample.x + startSample.rx * (hw + 19);
+      const grandstandZ = startSample.z + startSample.rz * (hw + 19) + startSample.tz * 24;
+      gsGroup.position.set(grandstandX, startSample.y + terrainReliefAt(grandstandX, grandstandZ), grandstandZ);
       gsGroup.rotation.y = Math.atan2(startSample.tx, startSample.tz);
 
       // Front fascia wall with racing stripe
@@ -694,6 +728,9 @@ export function buildEnvironment(
       });
       const specCount = 260;
       const spectators = new THREE.InstancedMesh(specGeo, specMat, specCount);
+      const headGeo = new THREE.SphereGeometry(0.22, 10, 8);
+      const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
+      const spectatorHeads = new THREE.InstancedMesh(headGeo, headMat, specCount);
       for (let i = 0; i < specCount; i++) {
         const tier = i % 5;
         const z = -34 + ((Math.floor(i / 5) + 0.5) / (specCount / 5)) * 68 + (rng(i * 4.2) - 0.5) * 0.6;
@@ -710,9 +747,18 @@ export function buildEnvironment(
         const palette = [0xd92626, 0x1d4ed8, 0xe2e8f0, 0x1e293b, 0xf59e0b, 0x059669, 0x64748b];
         col.setHex(palette[Math.floor(rng(i * 9.3) * palette.length)]);
         spectators.setColorAt(i, col);
+
+        const headDummy = new THREE.Object3D();
+        headDummy.position.set(x, y + 0.62, z);
+        headDummy.rotation.copy(dummy.rotation);
+        headDummy.scale.setScalar(0.92);
+        headDummy.updateMatrix();
+        spectatorHeads.setMatrixAt(i, headDummy.matrix);
+        spectatorHeads.setColorAt(i, col);
       }
       spectators.computeBoundingSphere();
-      gsGroup.add(spectators);
+      spectatorHeads.computeBoundingSphere();
+      gsGroup.add(spectators, spectatorHeads);
 
       // Cantilevered dark steel roof canopy + vertical trusses
       const roof = new THREE.Mesh(new THREE.BoxGeometry(18.5, 0.72, 76), roofMat);
@@ -729,9 +775,24 @@ export function buildEnvironment(
 
       group.add(gsGroup);
 
+      // Two additional roofed spectator stands make the Grand Circuit feel like a live race venue.
+      const addRemoteGrandstand = (fraction: number, side: number) => {
+        const sample = sampleTrackAtS(track, track.totalLength * fraction);
+        const standX = sample.x + sample.rx * side * (hw + 20);
+        const standZ = sample.z + sample.rz * side * (hw + 20);
+        const stand = gsGroup.clone(true);
+        stand.position.set(standX, sample.y + terrainReliefAt(standX, standZ), standZ);
+        stand.rotation.y = Math.atan2(sample.tx, sample.tz);
+        group.add(stand);
+      };
+      addRemoteGrandstand(0.28, 1);
+      addRemoteGrandstand(0.72, -1);
+
       // Opposite Pit-Lane Garage Complex & Race Control Tower
       const pitGroup = new THREE.Group();
-      pitGroup.position.set(startSample.x - startSample.rx * (hw + 17), startSample.y, startSample.z + 24);
+      const pitX = startSample.x - startSample.rx * (hw + 17);
+      const pitZ = startSample.z - startSample.rz * (hw + 17) + startSample.tz * 24;
+      pitGroup.position.set(pitX, startSample.y + terrainReliefAt(pitX, pitZ), pitZ);
       pitGroup.rotation.y = Math.atan2(startSample.tx, startSample.tz);
 
       const pitMain = new THREE.Mesh(new THREE.BoxGeometry(12, 5.2, 68), baseMat);
@@ -773,7 +834,7 @@ export function buildEnvironment(
       pitGroup.add(vipGlass, vipRoof);
 
       group.add(pitGroup);
-      disposables.push(baseMat, seatMat, roofMat, accentMat, steelMat, postGeo, specGeo, specMat, bayMat, bayLightMat);
+      disposables.push(baseMat, seatMat, roofMat, accentMat, steelMat, postGeo, specGeo, specMat, headGeo, headMat, bayMat, bayLightMat);
     }
   }
 
@@ -858,7 +919,7 @@ export function buildEnvironment(
   disposables.push(boardGeo, ...boardTexList, ...boardMats);
 
   // Broad textured distant mountain ridges (granite strata + snow-dusted peaks)
-  const ridgeGeo = new THREE.DodecahedronGeometry(98, 2);
+  const ridgeGeo = new THREE.DodecahedronGeometry(98, 3);
   const ridgeMat = new THREE.MeshStandardMaterial({
     color: spec.id === 'desert' ? 0xc4956a : spec.id === 'night_city' ? 0x222c42 : 0xbcc7d4,
     map: textures.rockMap,
@@ -867,14 +928,16 @@ export function buildEnvironment(
     envMapIntensity: 0.16,
     flatShading: true,
   });
-  const ridgeCount = 20;
+  const ridgeCount = 28;
   const ridges = new THREE.InstancedMesh(ridgeGeo, ridgeMat, ridgeCount);
   for (let i = 0; i < ridgeCount; i++) {
     const a = (i / ridgeCount) * Math.PI * 2;
     const rad = 590 + rng(i * 9.1) * 170;
     const hScale = 0.45 + rng(i * 3.7) * 0.62;
     const wScale = 1.65 + rng(i * 2.1) * 1.15;
-    dummy.position.set(cx + Math.cos(a) * rad, -10 + hScale * 34, cz + Math.sin(a) * rad);
+    const ridgeX = cx + Math.cos(a) * rad;
+     const ridgeZ = cz + Math.sin(a) * rad;
+     dummy.position.set(ridgeX, -10 + hScale * 34 + terrainReliefAt(ridgeX, ridgeZ), ridgeZ);
     dummy.rotation.set(0, a + rng(i) * 0.8, 0);
     dummy.scale.set(wScale, hScale, 1.45);
     dummy.updateMatrix();

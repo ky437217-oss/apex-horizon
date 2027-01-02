@@ -25,6 +25,7 @@ import {
   stepVehiclePhysics,
 } from './physics';
 import { RacingAudioEngine } from './audio';
+import { advanceRaceCountdown, GO_CUE_DURATION_SECONDS } from './countdown';
 import type {
   AppScreen,
   CameraModeId,
@@ -893,9 +894,13 @@ export class RacingGameEngine {
       return;
     }
 
-    // Countdown handling
-    if (this.countdownSec >= 0) {
-      this.countdownSec -= dt;
+    // Advance both the countdown and its negative GO! acknowledgement window.
+    // Previously the timer stopped at its first negative value, so HUD stayed at GO!.
+    const countdownWasActive = this.countdownSec >= 0;
+    const countdownStep = advanceRaceCountdown(this.countdownSec, dt, this.raceTimeMs);
+    this.countdownSec = countdownStep.secondsRemaining;
+
+    if (countdownWasActive) {
       const cInt = Math.ceil(this.countdownSec);
       if (cInt !== this.lastCountdownInt && cInt >= 0 && cInt <= 3) {
         this.lastCountdownInt = cInt;
@@ -907,7 +912,7 @@ export class RacingGameEngine {
         });
       }
     } else {
-      this.raceTimeMs += dt * 1000;
+      this.raceTimeMs = countdownStep.raceTimeMs;
       this.envRig?.startLights.forEach((mat) => mat.color.setHex(0x22c55e));
     }
 
@@ -1522,7 +1527,7 @@ export class RacingGameEngine {
       currentLapMs: Math.max(0, this.raceTimeMs - s.lapStartTime),
       lastLapMs: s.lastLapMs,
       bestLapMs: s.bestLapMs,
-      countdown: this.countdownSec > 0 ? Math.ceil(this.countdownSec) : this.countdownSec > -0.7 ? 0 : -1,
+      countdown: this.countdownSec > 0 ? Math.ceil(this.countdownSec) : this.countdownSec > -GO_CUE_DURATION_SECONDS ? 0 : -1,
       cameraMode: this.cameraMode,
       wrongWay: s.wrongWay,
       isDrifting: s.isDrifting,

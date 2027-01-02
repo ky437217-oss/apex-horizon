@@ -227,7 +227,7 @@ export function RacingHud({
         {hud.countdown >= 0 && (
           <div
             className={`font-display font-bold italic text-7xl sm:text-8xl tracking-wider hud-text-shadow ${
-              hud.countdown === 0 ? 'text-emerald-400' : 'text-amber-400'
+              hud.countdown === 0 ? 'apex-go-cue text-emerald-400' : 'text-amber-400'
             }`}
           >
             {hud.countdown === 0 ? 'GO!' : hud.countdown}

@@ -61,3 +61,20 @@
 .race-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(245, 158, 11, 0.6);
 }
+
+
+/* One-shot GO! feedback; the engine removes the cue after 0.9 seconds. */
+@keyframes apex-go-cue {
+  0% { opacity: 0; transform: translateY(10px) scale(0.84); }
+  16% { opacity: 1; transform: translateY(0) scale(1.04); }
+  68% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-9px) scale(1.03); }
+}
+
+.apex-go-cue {
+  animation: apex-go-cue 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .apex-go-cue { animation-duration: 1ms; }
+}
