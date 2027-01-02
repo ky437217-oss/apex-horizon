@@ -254,13 +254,16 @@ export function buildCarModel(
     envMapIntensity: 1.0,
   });
 
-  const tireMat = new THREE.MeshStandardMaterial({
+  const tireMat = new THREE.MeshPhysicalMaterial({
     color: 0x111316,
     normalMap: tireNormalTex ?? undefined,
     normalScale: new THREE.Vector2(0.38, 0.38),
     roughnessMap: tireRoughnessTex ?? undefined,
     roughness: 0.88,
     metalness: 0.015,
+    clearcoat: 0.015,
+    clearcoatRoughness: 0.9,
+    envMapIntensity: 0.22,
   });
 
   // Dynamic glowing carbon-ceramic rotor material!
