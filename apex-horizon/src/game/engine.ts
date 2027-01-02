@@ -26,6 +26,7 @@ import {
 } from './physics';
 import { RacingAudioEngine } from './audio';
 import { advanceRaceCountdown, GO_CUE_DURATION_SECONDS } from './countdown';
+import type { PbrMaterialSettings, PbrSurfaceId } from './pbr';
 import type {
   AppScreen,
   CameraModeId,
@@ -597,6 +598,10 @@ export class RacingGameEngine {
   public orbitGarageCamera(deltaYaw: number, deltaPitch: number): void {
     this.garageOrbitYaw += deltaYaw;
     this.garageOrbitPitch = Math.max(0.08, Math.min(0.68, this.garageOrbitPitch + deltaPitch));
+  }
+
+  public previewPbrMaterial(surface: PbrSurfaceId, settings: PbrMaterialSettings): void {
+    this.vehicles[0]?.rig.setPbrPreview(surface, settings);
   }
 
   public previewCarInGarage(
