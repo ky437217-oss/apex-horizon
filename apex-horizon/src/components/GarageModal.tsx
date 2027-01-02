@@ -17,6 +17,7 @@ import type {
   PaintFinish,
   PlayerProfile,
 } from '../game/types';
+import { PBR_PRESETS, PBR_SURFACES, type PbrMaterialSettings, type PbrSurfaceId } from '../game/pbr';
 
 interface GarageModalProps {
   profile: PlayerProfile;
@@ -29,6 +30,7 @@ interface GarageModalProps {
     livery: LiveryId,
   ) => void;
   onOrbit: (deltaYaw: number, deltaPitch: number) => void;
+  onPbrPreview: (surface: PbrSurfaceId, settings: PbrMaterialSettings) => void;
   onBuyCar: (car: CarSpec) => void;
   onSelectCar: (carId: string) => void;
   onUpdatePaint: (
@@ -53,6 +55,7 @@ export function GarageModal({
   onClose,
   onPreview,
   onOrbit,
+  onPbrPreview,
   onBuyCar,
   onSelectCar,
   onUpdatePaint,
@@ -60,7 +63,9 @@ export function GarageModal({
 }: GarageModalProps) {
   const [category, setCategory] = useState<CarCategory | 'all'>('all');
   const [activeCarId, setActiveCarId] = useState<string>(profile.selectedCarId);
-  const [panelTab, setPanelTab] = useState<'visual' | 'tune'>('visual');
+  const [panelTab, setPanelTab] = useState<'visual' | 'pbr' | 'tune'>('visual');
+  const [pbrSurface, setPbrSurface] = useState<PbrSurfaceId>('paint');
+  const [pbrSettings, setPbrSettings] = useState<PbrMaterialSettings>({ ...PBR_PRESETS.paint });
   const dragRef = useRef<{ x: number; y: number; active: boolean }>({
     x: 0,
     y: 0,
@@ -98,20 +103,24 @@ export function GarageModal({
       livery: 'none' as LiveryId,
     };
     onPreview(c.id, p.hex, p.finish, p.wheelHex, p.livery ?? 'none');
+    onPbrPreview(pbrSurface, pbrSettings);
   };
 
   const handlePaint = (hex: string, finish: PaintFinish) => {
     onPreview(baseCar.id, hex, finish, paint.wheelHex, activeLivery);
+    onPbrPreview(pbrSurface, pbrSettings);
     onUpdatePaint(baseCar.id, hex, finish, paint.wheelHex, activeLivery);
   };
 
   const handleWheel = (wheelHex: string) => {
     onPreview(baseCar.id, paint.hex, paint.finish, wheelHex, activeLivery);
+    onPbrPreview(pbrSurface, pbrSettings);
     onUpdatePaint(baseCar.id, paint.hex, paint.finish, wheelHex, activeLivery);
   };
 
   const handleLivery = (livery: LiveryId) => {
     onPreview(baseCar.id, paint.hex, paint.finish, paint.wheelHex, livery);
+    onPbrPreview(pbrSurface, pbrSettings);
     onUpdatePaint(baseCar.id, paint.hex, paint.finish, paint.wheelHex, livery);
   };
 
@@ -260,26 +269,34 @@ export function GarageModal({
             <StatBar label="Braking" val={car.stats.braking} />
           </div>
 
-          {/* Tabs: Paint & Livery / Upgrades */}
-          <div className="flex border-b border-white/10 mb-3 text-xs">
+          {/* Tabs: Paint & Livery / PBR Viewer / Upgrades */}
+          <div className="flex border-b border-white/10 mb-3 text-[10px] sm:text-xs">
             <button
               type="button"
               onClick={() => setPanelTab('visual')}
               className={`flex-1 py-1.5 font-semibold tracking-wider uppercase cursor-pointer border-b-2 transition-colors ${
-                panelTab === 'visual'
-                  ? 'border-amber-400 text-amber-400'
-                  : 'border-transparent text-slate-400 hover:text-white'
+                panelTab === 'visual' ? 'border-amber-400 text-amber-400' : 'border-transparent text-slate-400 hover:text-white'
               }`}
             >
-              Paint &amp; Livery
+              Paint
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPanelTab('pbr');
+                onPbrPreview(pbrSurface, pbrSettings);
+              }}
+              className={`flex-1 py-1.5 font-semibold tracking-wider uppercase cursor-pointer border-b-2 transition-colors ${
+                panelTab === 'pbr' ? 'border-cyan-400 text-cyan-300' : 'border-transparent text-slate-400 hover:text-white'
+              }`}
+            >
+              PBR Viewer
             </button>
             <button
               type="button"
               onClick={() => setPanelTab('tune')}
               className={`flex-1 py-1.5 font-semibold tracking-wider uppercase cursor-pointer border-b-2 transition-colors ${
-                panelTab === 'tune'
-                  ? 'border-amber-400 text-amber-400'
-                  : 'border-transparent text-slate-400 hover:text-white'
+                panelTab === 'tune' ? 'border-amber-400 text-amber-400' : 'border-transparent text-slate-400 hover:text-white'
               }`}
             >
               Performance
@@ -353,6 +370,81 @@ export function GarageModal({
                       style={{ backgroundColor: w.hex }}
                     />
                   ))}
+                </div>
+              </div>
+            </div>
+          ) : panelTab === 'pbr' ? (
+            <div className="space-y-3 mb-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[11px] uppercase tracking-wider text-cyan-300 font-bold">Live PBR material lab</div>
+                  <p className="text-[10px] text-slate-400">Drag the car behind this panel to inspect reflections at 360°.</p>
+                </div>
+                <span className="text-[9px] px-2 py-1 border border-cyan-400/30 text-cyan-200 bg-cyan-400/10">LIVE PREVIEW</span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                {PBR_SURFACES.map((surface) => (
+                  <button
+                    key={surface.id}
+                    type="button"
+                    onClick={() => {
+                      setPbrSurface(surface.id);
+                      const preset = { ...PBR_PRESETS[surface.id] };
+                      setPbrSettings(preset);
+                      onPbrPreview(surface.id, preset);
+                    }}
+                    className={`px-2.5 py-2 text-left border transition-colors ${
+                      pbrSurface === surface.id
+                        ? 'border-cyan-300 bg-cyan-400/15 text-white'
+                        : 'border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.07]'
+                    }`}
+                  >
+                    <span className="block text-[11px] font-bold">{surface.label}</span>
+                    <span className="block text-[9px] text-slate-400 mt-0.5">{surface.description}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="p-3 bg-slate-950/60 border border-white/10 space-y-3">
+                {([
+                  { key: 'metalness', label: 'Metalness' },
+                  { key: 'roughness', label: 'Roughness' },
+                  { key: 'clearcoat', label: 'Clearcoat' },
+                ] as const).map(({ key, label }) => (
+                  <label key={key} className="block">
+                    <span className="flex items-center justify-between text-[11px] text-slate-300 mb-1">
+                      <span>{label}</span>
+                      <span className="font-mono-num text-cyan-200">{pbrSettings[key].toFixed(2)}</span>
+                    </span>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.01"
+                      value={pbrSettings[key]}
+                      onChange={(event) => {
+                        const next = { ...pbrSettings, [key]: Number(event.target.value) };
+                        setPbrSettings(next);
+                        onPbrPreview(pbrSurface, next);
+                      }}
+                      className="w-full accent-cyan-400"
+                    />
+                  </label>
+                ))}
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
+                  <span className="text-[10px] text-slate-400">Preview settings are not saved to your career profile.</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const preset = { ...PBR_PRESETS[pbrSurface] };
+                      setPbrSettings(preset);
+                      onPbrPreview(pbrSurface, preset);
+                    }}
+                    className="shrink-0 px-2.5 py-1.5 text-[10px] font-bold border border-cyan-400/40 text-cyan-200 hover:bg-cyan-400/10"
+                  >
+                    Reset
+                  </button>
                 </div>
               </div>
             </div>

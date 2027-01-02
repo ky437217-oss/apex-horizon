@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { CarSpec, LiveryId, PaintFinish } from './types';
+import { clampPbrSettings, type PbrMaterialSettings, type PbrSurfaceId } from './pbr';
 
 export interface CarRig {
   root: THREE.Group;
@@ -20,6 +21,7 @@ export interface CarRig {
   hoodAnchor: THREE.Vector3;
   wheelAnchor: THREE.Vector3;
   setAppearance: (hex: string, finish: PaintFinish, wheelHex: string) => void;
+  setPbrPreview: (surface: PbrSurfaceId, settings: PbrMaterialSettings) => void;
   setLivery: (livery: LiveryId) => void;
   setHeadlights: (on: boolean) => void;
   setReverseLights: (on: boolean) => void;
@@ -720,6 +722,19 @@ export function buildCarModel(
     setAppearance: (hex: string, newFinish: PaintFinish, newWheelHex: string) => {
       applyFinishToMaterial(paintMat, hex, newFinish);
       wheelMat.color.set(newWheelHex);
+    },
+    setPbrPreview: (surface: PbrSurfaceId, settings: PbrMaterialSettings) => {
+      const values = clampPbrSettings(settings);
+      const material =
+        surface === 'paint' ? paintMat :
+        surface === 'carbon' ? carbonMat :
+        surface === 'alloy' ? wheelMat :
+        tireMat;
+      material.metalness = values.metalness;
+      material.roughness = values.roughness;
+      if (material instanceof THREE.MeshPhysicalMaterial) {
+        material.clearcoat = values.clearcoat;
+      }
     },
     setLivery: (livery: LiveryId) => {
       liveryStripes.visible = livery === 'racing_stripes';

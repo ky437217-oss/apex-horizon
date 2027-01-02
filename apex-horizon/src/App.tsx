@@ -394,6 +394,7 @@ export default function App() {
             engineRef.current?.previewCarInGarage(carId, hex, finish, wheelHex, livery)
           }
           onOrbit={(dx, dy) => engineRef.current?.orbitGarageCamera(dx, dy)}
+          onPbrPreview={(surface, values) => engineRef.current?.previewPbrMaterial(surface, values)}
           onBuyCar={handleBuyCar}
           onSelectCar={handleSelectCar}
           onUpdatePaint={handleUpdatePaint}
