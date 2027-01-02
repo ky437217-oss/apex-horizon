@@ -19,14 +19,84 @@ function setupTexture(
   return tex;
 }
 
+function createGrayscaleCanvas(width: number, height: number, base: number, variation: number, seed: number): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Unable to create procedural material canvas context');
+  const image = ctx.createImageData(width, height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const coarse = Math.sin((x + seed * 7) * 0.071) * Math.cos((y - seed * 3) * 0.063);
+      const medium = Math.sin((x * 0.31 + y * 0.19 + seed) * 1.17) * Math.cos((y * 0.27 - x * 0.11) * 0.91);
+      const hash = Math.sin((x + seed * 19) * 127.1 + (y - seed) * 311.7) * 43758.5453;
+      const grain = (hash - Math.floor(hash)) * 2 - 1;
+      const value = Math.max(0, Math.min(255, Math.round(base + variation * (coarse * 0.46 + medium * 0.34 + grain * 0.2))));
+      const index = (y * width + x) * 4;
+      image.data[index] = value;
+      image.data[index + 1] = value;
+      image.data[index + 2] = value;
+      image.data[index + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  return canvas;
+}
+
+function createNormalMapFromHeight(heightCanvas: HTMLCanvasElement, anisotropy: number, strength: number, repeatX = 1, repeatY = 1): THREE.CanvasTexture {
+  const width = heightCanvas.width;
+  const height = heightCanvas.height;
+  const sourceCtx = heightCanvas.getContext('2d');
+  if (!sourceCtx) throw new Error('Unable to read procedural height canvas');
+  const source = sourceCtx.getImageData(0, 0, width, height).data;
+  const normalCanvas = document.createElement('canvas');
+  normalCanvas.width = width;
+  normalCanvas.height = height;
+  const normalCtx = normalCanvas.getContext('2d');
+  if (!normalCtx) throw new Error('Unable to create procedural normal canvas');
+  const output = normalCtx.createImageData(width, height);
+  const sample = (x: number, y: number) => {
+    const wrappedX = (x + width) % width;
+    const wrappedY = (y + height) % height;
+    return source[(wrappedY * width + wrappedX) * 4] / 255;
+  };
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const dx = (sample(x + 1, y) - sample(x - 1, y)) * strength;
+      const dy = (sample(x, y + 1) - sample(x, y - 1)) * strength;
+      let nx = -dx, ny = -dy, nz = 1;
+      const length = Math.hypot(nx, ny, nz) || 1;
+      nx /= length; ny /= length; nz /= length;
+      const index = (y * width + x) * 4;
+      output.data[index] = Math.round((nx * 0.5 + 0.5) * 255);
+      output.data[index + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      output.data[index + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+      output.data[index + 3] = 255;
+    }
+  }
+  normalCtx.putImageData(output, 0, 0);
+  return setupTexture(normalCanvas, anisotropy, false, repeatX, repeatY);
+}
+
 export interface ProceduralTextureSet {
   asphaltMap: THREE.CanvasTexture;
-  asphaltBump: THREE.CanvasTexture;
+  asphaltNormal: THREE.CanvasTexture;
   asphaltRoughness: THREE.CanvasTexture;
   curbMap: THREE.CanvasTexture;
+  curbNormal: THREE.CanvasTexture;
+  curbRoughness: THREE.CanvasTexture;
   groundMap: THREE.CanvasTexture;
+  groundNormal: THREE.CanvasTexture;
+  groundRoughness: THREE.CanvasTexture;
   barrierMap: THREE.CanvasTexture;
+  barrierNormal: THREE.CanvasTexture;
+  barrierRoughness: THREE.CanvasTexture;
   rockMap: THREE.CanvasTexture;
+  rockNormal: THREE.CanvasTexture;
+  rockRoughness: THREE.CanvasTexture;
+  buildingNormal: THREE.CanvasTexture;
+  buildingRoughness: THREE.CanvasTexture;
   sponsorMap: THREE.CanvasTexture;
   buildingWindowMap: THREE.CanvasTexture;
   buildingWindowEmissive: THREE.CanvasTexture;
@@ -34,6 +104,9 @@ export interface ProceduralTextureSet {
   smokeSpriteMap: THREE.CanvasTexture;
   startBannerMap: THREE.CanvasTexture;
   carbonMap: THREE.CanvasTexture;
+  carbonNormal: THREE.CanvasTexture;
+  tireNormal: THREE.CanvasTexture;
+  tireRoughness: THREE.CanvasTexture;
   dispose: () => void;
 }
 
@@ -129,8 +202,8 @@ export function createProceduralTextures(
     bctx.fillStyle = `rgb(${g},${g},${g})`;
     bctx.fillRect(Math.random() * 256, Math.random() * 256, 1.5, 1.5);
   }
-  const asphaltBump = setupTexture(bumpCanvas, maxAnisotropy, false, 1, 2);
-  textures.push(asphaltBump);
+  const asphaltNormal = createNormalMapFromHeight(bumpCanvas, maxAnisotropy, 5.2, 1, 2);
+  textures.push(asphaltNormal);
 
   // 3. Asphalt Roughness / Wet Puddle Map (subtle when dry, gleaming when wetLevel drops roughness!)
   const roughCanvas = document.createElement('canvas');
@@ -183,6 +256,17 @@ export function createProceduralTextures(
   }
   const curbMap = setupTexture(curbCanvas, maxAnisotropy, true, 1, 1);
   textures.push(curbMap);
+  const curbHeightCanvas = createGrayscaleCanvas(128, 256, 128, 22, 17);
+  const curbHeightCtx = curbHeightCanvas.getContext('2d')!;
+  for (let y = 0; y < 256; y += 64) {
+    curbHeightCtx.fillStyle = 'rgb(102,102,102)';
+    curbHeightCtx.fillRect(0, y, 128, 3);
+    curbHeightCtx.fillStyle = 'rgb(150,150,150)';
+    curbHeightCtx.fillRect(0, y + 4, 128, 1);
+  }
+  const curbNormal = createNormalMapFromHeight(curbHeightCanvas, maxAnisotropy, 4.2);
+  const curbRoughness = setupTexture(createGrayscaleCanvas(128, 256, 204, 18, 18), maxAnisotropy, false);
+  textures.push(curbNormal, curbRoughness);
 
   // 5. Organic Multi-Tone Meadow Grass / Soil Terrain (512x512, zero blurry stripes!)
   const groundCanvas = document.createElement('canvas');
@@ -212,6 +296,9 @@ export function createProceduralTextures(
   }
   const groundMap = setupTexture(groundCanvas, maxAnisotropy, true, 48, 48);
   textures.push(groundMap);
+  const groundNormal = createNormalMapFromHeight(createGrayscaleCanvas(256, 256, 128, 24, 23), maxAnisotropy, 4.8, 48, 48);
+  const groundRoughness = setupTexture(createGrayscaleCanvas(256, 256, 226, 16, 24), maxAnisotropy, false, 48, 48);
+  textures.push(groundNormal, groundRoughness);
 
   // 6. Concrete Trackside Barrier with Expansion Joints & Tire Scuffs
   const barCanvas = document.createElement('canvas');
@@ -244,6 +331,19 @@ export function createProceduralTextures(
   }
   const barrierMap = setupTexture(barCanvas, maxAnisotropy, true, 1, 1);
   textures.push(barrierMap);
+  const barrierHeightCanvas = createGrayscaleCanvas(256, 128, 128, 20, 31);
+  const barrierHeightCtx = barrierHeightCanvas.getContext('2d')!;
+  barrierHeightCtx.fillStyle = 'rgb(158,158,158)';
+  barrierHeightCtx.fillRect(0, 20, 256, 12);
+  barrierHeightCtx.fillRect(0, 62, 256, 12);
+  barrierHeightCtx.fillStyle = 'rgb(94,94,94)';
+  barrierHeightCtx.fillRect(0, 34, 256, 4);
+  barrierHeightCtx.fillRect(0, 76, 256, 4);
+  barrierHeightCtx.fillStyle = 'rgb(88,88,88)';
+  barrierHeightCtx.fillRect(126, 0, 4, 128);
+  const barrierNormal = createNormalMapFromHeight(barrierHeightCanvas, maxAnisotropy, 3.8);
+  const barrierRoughness = setupTexture(createGrayscaleCanvas(256, 128, 194, 28, 32), maxAnisotropy, false);
+  textures.push(barrierNormal, barrierRoughness);
 
   // 7. Granite / Alpine Rock Mountain Strata Texture
   const rockCanvas = document.createElement('canvas');
@@ -264,6 +364,9 @@ export function createProceduralTextures(
   }
   const rockMap = setupTexture(rockCanvas, maxAnisotropy, true, 2, 1);
   textures.push(rockMap);
+  const rockNormal = createNormalMapFromHeight(createGrayscaleCanvas(256, 256, 128, 42, 41), maxAnisotropy, 5.6, 2, 1);
+  const rockRoughness = setupTexture(createGrayscaleCanvas(256, 256, 232, 14, 42), maxAnisotropy, false, 2, 1);
+  textures.push(rockNormal, rockRoughness);
 
   // 8. Motorsport Sponsor Advertising Board Texture
   const spCanvas = document.createElement('canvas');
@@ -323,7 +426,9 @@ export function createProceduralTextures(
   }
   const buildingWindowMap = setupTexture(winCanvas, maxAnisotropy, true, 1, 1);
   const buildingWindowEmissive = setupTexture(emCanvas, maxAnisotropy, true, 1, 1);
-  textures.push(buildingWindowMap, buildingWindowEmissive);
+  const buildingNormal = createNormalMapFromHeight(createGrayscaleCanvas(256, 512, 128, 16, 51), maxAnisotropy, 2.4);
+  const buildingRoughness = setupTexture(createGrayscaleCanvas(256, 512, 104, 32, 52), maxAnisotropy, false);
+  textures.push(buildingWindowMap, buildingWindowEmissive, buildingNormal, buildingRoughness);
 
   // 10. Soft radial contact shadow disc for grounding cars
   const shadowCanvas = document.createElement('canvas');
@@ -395,15 +500,47 @@ export function createProceduralTextures(
   }
   const carbonMap = setupTexture(carbCanvas, maxAnisotropy, true, 6, 6);
   textures.push(carbonMap);
+  const carbonHeightCanvas = createGrayscaleCanvas(64, 64, 128, 10, 61);
+  const carbonHeightCtx = carbonHeightCanvas.getContext('2d')!;
+  for (let y = 0; y < 64; y += 8) {
+    for (let x = 0; x < 64; x += 8) {
+      carbonHeightCtx.fillStyle = 'rgb(151,151,151)';
+      carbonHeightCtx.fillRect(x, y, 6, 4);
+      carbonHeightCtx.fillStyle = 'rgb(105,105,105)';
+      carbonHeightCtx.fillRect(x + 2, y + 4, 6, 4);
+    }
+  }
+  const carbonNormal = createNormalMapFromHeight(carbonHeightCanvas, maxAnisotropy, 3.2, 6, 6);
+  const tireHeightCanvas = createGrayscaleCanvas(256, 256, 128, 20, 71);
+  const tireHeightCtx = tireHeightCanvas.getContext('2d')!;
+  for (let y = 0; y < 256; y += 32) {
+    tireHeightCtx.fillStyle = 'rgb(94,94,94)';
+    tireHeightCtx.fillRect(0, y, 256, 3);
+    tireHeightCtx.fillStyle = 'rgb(152,152,152)';
+    tireHeightCtx.fillRect(0, y + 4, 256, 1);
+  }
+  const tireNormal = createNormalMapFromHeight(tireHeightCanvas, maxAnisotropy, 4.0, 2, 2);
+  const tireRoughness = setupTexture(createGrayscaleCanvas(256, 256, 220, 18, 72), maxAnisotropy, false, 2, 2);
+  textures.push(carbonNormal, tireNormal, tireRoughness);
 
   return {
     asphaltMap,
-    asphaltBump,
+    asphaltNormal,
     asphaltRoughness,
     curbMap,
+    curbNormal,
+    curbRoughness,
     groundMap,
+    groundNormal,
+    groundRoughness,
     barrierMap,
+    barrierNormal,
+    barrierRoughness,
     rockMap,
+    rockNormal,
+    rockRoughness,
+    buildingNormal,
+    buildingRoughness,
     sponsorMap,
     buildingWindowMap,
     buildingWindowEmissive,
@@ -411,6 +548,9 @@ export function createProceduralTextures(
     smokeSpriteMap,
     startBannerMap,
     carbonMap,
+    carbonNormal,
+    tireNormal,
+    tireRoughness,
     dispose: () => {
       textures.forEach((t) => t.dispose());
     },

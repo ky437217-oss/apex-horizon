@@ -296,9 +296,12 @@ export function buildEnvironment(
   const terrainMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: textures.groundMap,
-    roughness: 0.96,
-    metalness: 0.01,
-    envMapIntensity: 0.16,
+    normalMap: textures.groundNormal,
+    normalScale: new THREE.Vector2(0.72, 0.72),
+    roughnessMap: textures.groundRoughness,
+    roughness: 0.94,
+    metalness: 0.015,
+    envMapIntensity: 0.22,
   });
   const terrain = new THREE.Mesh(terrainGeo, terrainMat);
   terrain.position.set(cx, -0.35, cz);
@@ -326,15 +329,17 @@ export function buildEnvironment(
   // Asphalt road ribbon mesh with roughnessMap (dry matte tarmac + glossy rubber & wet puddle patches!)
   const hw = track.halfWidth;
   const roadGeo = createRibbonGeometry(track, hw, hw, 0.04, 18);
-  const roadMat = new THREE.MeshStandardMaterial({
+  const roadMat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
     map: textures.asphaltMap,
-    bumpMap: textures.asphaltBump,
-    bumpScale: 0.04,
+    normalMap: textures.asphaltNormal,
+    normalScale: new THREE.Vector2(0.62, 0.62),
     roughnessMap: textures.asphaltRoughness,
-    roughness: spec.id === 'night_city' ? 0.56 : 1.0,
-    metalness: spec.id === 'night_city' ? 0.22 : 0.02,
-    envMapIntensity: spec.id === 'night_city' ? 0.55 : 0.14,
+    roughness: spec.id === 'night_city' ? 0.66 : 0.94,
+    metalness: 0.015,
+    clearcoat: 0.08,
+    clearcoatRoughness: 0.48,
+    envMapIntensity: spec.id === 'night_city' ? 0.42 : 0.2,
   });
   const roadMesh = new THREE.Mesh(roadGeo, roadMat);
   roadMesh.receiveShadow = true;
@@ -345,12 +350,17 @@ export function buildEnvironment(
   const curbW = 1.25;
   const curbGeoL = createRibbonGeometry(track, hw + curbW, -hw + 0.05, 0.065, 10);
   const curbGeoR = createRibbonGeometry(track, -hw + 0.05, hw + curbW, 0.065, 10);
-  const curbMat = new THREE.MeshStandardMaterial({
+  const curbMat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
     map: textures.curbMap,
-    roughness: 0.72,
-    metalness: 0.04,
-    envMapIntensity: 0.32,
+    normalMap: textures.curbNormal,
+    normalScale: new THREE.Vector2(0.48, 0.48),
+    roughnessMap: textures.curbRoughness,
+    roughness: 0.82,
+    metalness: 0.015,
+    clearcoat: 0.06,
+    clearcoatRoughness: 0.62,
+    envMapIntensity: 0.26,
     polygonOffset: true,
     polygonOffsetFactor: -1,
   });
@@ -364,20 +374,28 @@ export function buildEnvironment(
   const apronGeoR = createRibbonGeometry(track, -hw - curbW, track.barrierHalfWidth + 0.3, 0.02, 16);
   const apronMat = new THREE.MeshStandardMaterial({
     color: spec.id === 'desert' ? 0x9b7a58 : 0x5c6169,
+    normalMap: textures.groundNormal,
+    normalScale: new THREE.Vector2(0.5, 0.5),
+    roughnessMap: textures.groundRoughness,
     roughness: 0.94,
-    metalness: 0.03,
-    envMapIntensity: 0.22,
+    metalness: 0.015,
+    envMapIntensity: 0.2,
   });
   group.add(new THREE.Mesh(apronGeoL, apronMat), new THREE.Mesh(apronGeoR, apronMat));
   disposables.push(apronGeoL, apronGeoR, apronMat);
 
   // Textured concrete barrier & steel guardrail ribbons
-  const wallMat = new THREE.MeshStandardMaterial({
+  const wallMat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
     map: textures.barrierMap,
-    roughness: 0.68,
-    metalness: 0.22,
-    envMapIntensity: 0.38,
+    normalMap: textures.barrierNormal,
+    normalScale: new THREE.Vector2(0.62, 0.62),
+    roughnessMap: textures.barrierRoughness,
+    roughness: 0.76,
+    metalness: 0.12,
+    clearcoat: 0.16,
+    clearcoatRoughness: 0.36,
+    envMapIntensity: 0.42,
     side: THREE.DoubleSide,
   });
   const wallL = createWallRibbonGeometry(track, -1, track.barrierHalfWidth, 1.12);
@@ -389,12 +407,14 @@ export function buildEnvironment(
 
   // Trackside angled sponsor advertising boards around straight & corners
   const sponsorGeo = new THREE.BoxGeometry(0.28, 1.25, 11.5);
-  const sponsorMat = new THREE.MeshStandardMaterial({
+  const sponsorMat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
     map: textures.sponsorMap,
-    roughness: 0.42,
-    metalness: 0.15,
-    envMapIntensity: 0.45,
+    roughness: 0.34,
+    metalness: 0.16,
+    clearcoat: 0.42,
+    clearcoatRoughness: 0.22,
+    envMapIntensity: 0.5,
   });
   const sponsorCount = Math.max(16, Math.floor(track.totalLength / 52));
   const sponsors = new THREE.InstancedMesh(sponsorGeo, sponsorMat, sponsorCount);
@@ -515,14 +535,20 @@ export function buildEnvironment(
 
   if (spec.id === 'city' || spec.id === 'night_city') {
     const bGeo = new THREE.BoxGeometry(1, 1, 1);
-    const bMat = new THREE.MeshStandardMaterial({
+    const bMat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
       map: textures.buildingWindowMap,
+      normalMap: textures.buildingNormal,
+      normalScale: new THREE.Vector2(0.16, 0.16),
+      roughnessMap: textures.buildingRoughness,
       emissive: 0xffffff,
       emissiveMap: textures.buildingWindowEmissive,
       emissiveIntensity: spec.id === 'night_city' ? 1.35 : 0.25,
-      roughness: 0.36,
-      metalness: 0.62,
+      roughness: 0.38,
+      metalness: 0.5,
+      clearcoat: 0.36,
+      clearcoatRoughness: 0.18,
+      envMapIntensity: 0.76,
     });
     const bCount = 132;
     const buildings = new THREE.InstancedMesh(bGeo, bMat, bCount);
@@ -553,9 +579,12 @@ export function buildEnvironment(
     const rockMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: textures.rockMap,
-      roughness: 0.94,
-      metalness: 0.02,
-      envMapIntensity: 0.18,
+      normalMap: textures.rockNormal,
+      normalScale: new THREE.Vector2(0.78, 0.78),
+      roughnessMap: textures.rockRoughness,
+      roughness: 0.96,
+      metalness: 0.005,
+      envMapIntensity: 0.24,
       flatShading: true,
     });
     const rCount = 136;
@@ -923,9 +952,12 @@ export function buildEnvironment(
   const ridgeMat = new THREE.MeshStandardMaterial({
     color: spec.id === 'desert' ? 0xc4956a : spec.id === 'night_city' ? 0x222c42 : 0xbcc7d4,
     map: textures.rockMap,
-    roughness: 0.96,
-    metalness: 0.01,
-    envMapIntensity: 0.16,
+    normalMap: textures.rockNormal,
+    normalScale: new THREE.Vector2(0.84, 0.84),
+    roughnessMap: textures.rockRoughness,
+    roughness: 0.97,
+    metalness: 0.005,
+    envMapIntensity: 0.2,
     flatShading: true,
   });
   const ridgeCount = 28;
@@ -1001,9 +1033,11 @@ export function buildEnvironment(
       cloudCover = 0.76;
       cloudDarkness = 0.32;
       sunSkyIntensity = 0.35;
-      roadMat.roughness = spec.id === 'night_city' ? 0.56 : 1.0;
-      roadMat.metalness = 0.02;
-      roadMat.envMapIntensity = 0.12;
+      roadMat.roughness = 0.96;
+      roadMat.metalness = 0.015;
+      roadMat.clearcoat = 0.1;
+      roadMat.clearcoatRoughness = 0.46;
+      roadMat.envMapIntensity = 0.16;
     } else if (weather === 'light_rain') {
       topHex = '#3b4a5e';
       botHex = '#7c8b9c';
@@ -1015,9 +1049,11 @@ export function buildEnvironment(
       cloudCover = 0.82;
       cloudDarkness = 0.45;
       sunSkyIntensity = 0.22;
-      roadMat.roughness = 0.58;
-      roadMat.metalness = 0.24;
-      roadMat.envMapIntensity = 0.58;
+      roadMat.roughness = 0.56;
+      roadMat.metalness = 0.015;
+      roadMat.clearcoat = 0.48;
+      roadMat.clearcoatRoughness = 0.18;
+      roadMat.envMapIntensity = 0.62;
     } else if (weather === 'rain' || weather === 'heavy_rain') {
       topHex = '#263140';
       botHex = '#566578';
@@ -1029,9 +1065,11 @@ export function buildEnvironment(
       cloudCover = 0.94;
       cloudDarkness = 0.68;
       sunSkyIntensity = 0.12;
-      roadMat.roughness = 0.34;
-      roadMat.metalness = 0.38;
-      roadMat.envMapIntensity = 0.9;
+      roadMat.roughness = 0.38;
+      roadMat.metalness = 0.02;
+      roadMat.clearcoat = 0.74;
+      roadMat.clearcoatRoughness = 0.1;
+      roadMat.envMapIntensity = 0.92;
     } else if (weather === 'fog') {
       topHex = '#7b8a9b';
       botHex = '#cad3dc';
@@ -1043,17 +1081,21 @@ export function buildEnvironment(
       cloudCover = 0.7;
       cloudDarkness = 0.25;
       sunSkyIntensity = 0.28;
-      roadMat.roughness = 0.95;
-      roadMat.metalness = 0.04;
+      roadMat.roughness = 0.98;
+      roadMat.metalness = 0.01;
+      roadMat.clearcoat = 0.015;
+      roadMat.clearcoatRoughness = 0.72;
       roadMat.envMapIntensity = 0.14;
     } else {
       topHex = '#1d539e';
       botHex = '#b7cde6';
       fogHex = '#b3c8df';
       fogDensity = 0.0017;
-      roadMat.roughness = spec.id === 'night_city' ? 0.56 : 1.0;
-      roadMat.metalness = spec.id === 'night_city' ? 0.22 : 0.02;
-      roadMat.envMapIntensity = spec.id === 'night_city' ? 0.55 : 0.14;
+      roadMat.roughness = spec.id === 'night_city' ? 0.66 : 0.94;
+      roadMat.metalness = 0.015;
+      roadMat.clearcoat = spec.id === 'night_city' ? 0.22 : 0.08;
+      roadMat.clearcoatRoughness = spec.id === 'night_city' ? 0.24 : 0.48;
+      roadMat.envMapIntensity = spec.id === 'night_city' ? 0.46 : 0.2;
     }
 
     if (isNight) {
